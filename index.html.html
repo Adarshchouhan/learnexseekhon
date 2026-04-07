@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mastering Optics: Snapping Lab</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;800&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; background-color: #020617; color: #f8fafc; overflow-x: hidden; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        .slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 10px;
+            background: #1e293b;
+            outline: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            border: 4px solid #0f172a;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.6);
+            transition: transform 0.1s ease;
+        }
+        .slider::-webkit-slider-thumb:active { transform: scale(1.2); }
+
+        .optics-btn { border: 1px solid #1e293b; transition: all 0.2s; background: #0f172a; }
+        .optics-active {
+            border-color: #3b82f6;
+            background-color: #1e293b;
+            color: #60a5fa;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.2);
+        }
+
+        .grid-bg {
+            background-image: radial-gradient(#1e293b 1px, transparent 1px);
+            background-size: 25px 25px;
+        }
+
+        @keyframes flicker {
+            0% { opacity: 0.8; transform: scale(1); }
+            100% { opacity: 1; transform: scale(1.1) translateY(-2px); }
+        }
+        .flame { animation: flicker 0.1s infinite alternate; }
+
+        .snap-indicator {
+            position: absolute;
+            bottom: -20px;
+            transform: translateX(-50%);
+            font-size: 9px;
+            color: #475569;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-6">
+
+    <div class="max-w-7xl mx-auto space-y-6">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900/80 backdrop-blur-md p-6 rounded-3xl border border-slate-800 shadow-2xl">
+            <div>
+                <div class="flex items-center gap-2">
+                    <div class="w-3 h-3 rounded-full bg-blue-500 animate-pulse"></div>
+                    <h1 class="text-xl font-black tracking-tighter text-white">OPTICS <span class="text-blue-500">PRECISION</span> LAB</h1>
+                </div>
+                <p class="text-slate-400 text-xs mt-1">Magnetic Snap-to-Position Enabled for Critical Points</p>
+            </div>
+            <div class="flex gap-3">
+                <div class="bg-blue-500/10 border border-blue-500/20 px-4 py-2 rounded-2xl flex items-center gap-3">
+                    <span class="text-[10px] font-bold text-blue-400 uppercase">Snap Lock:</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="snap-toggle" class="sr-only peer" checked>
+                        <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                    </label>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Controls (Left) -->
+            <div class="lg:col-span-3 space-y-6">
+                <section class="bg-slate-900 p-5 rounded-3xl border border-slate-800">
+                    <h3 class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-4">Device Selection</h3>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button onclick="setElement('concave-mirror')" id="btn-concave-mirror" class="optics-btn p-3 rounded-xl text-[10px] font-bold uppercase text-left">Concave Mirror</button>
+                        <button onclick="setElement('convex-mirror')" id="btn-convex-mirror" class="optics-btn p-3 rounded-xl text-[10px] font-bold uppercase text-left">Convex Mirror</button>
+                        <button onclick="setElement('convex-lens')" id="btn-convex-lens" class="optics-btn p-3 rounded-xl text-[10px] font-bold uppercase text-left">Convex Lens</button>
+                        <button onclick="setElement('concave-lens')" id="btn-concave-lens" class="optics-btn p-3 rounded-xl text-[10px] font-bold uppercase text-left">Concave Lens</button>
+                    </div>
+
+                    <div class="mt-6 pt-6 border-t border-slate-800 space-y-6">
+                        <div class="relative">
+                            <div class="flex justify-between text-[10px] font-bold text-slate-400 mb-2 uppercase">
+                                Object Distance ($u$) 
+                                <span id="u-display" class="text-blue-400 px-2 py-0.5 bg-blue-500/10 rounded"></span>
+                            </div>
+                            <input type="range" id="u-slider" min="20" max="500" value="200" class="slider">
+                            <!-- Snap tick marks -->
+                            <div class="flex justify-between px-1 mt-1 text-[8px] text-slate-600 font-bold uppercase">
+                                <span>Infinity</span>
+                                <span>Focus</span>
+                                <span>Pole</span>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <div class="flex justify-between text-[10px] font-bold text-slate-400 mb-2 uppercase">
+                                Focal Length ($f$) 
+                                <span id="f-display" class="text-amber-400 px-2 py-0.5 bg-amber-500/10 rounded"></span>
+                            </div>
+                            <input type="range" id="f-slider" min="50" max="150" value="100" class="slider">
+                        </div>
+                    </div>
+                </section>
+
+                <section class="bg-slate-900 p-5 rounded-3xl border border-slate-800">
+                    <h3 class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-4">Cartesian Signs</h3>
+                    <div class="grid grid-cols-2 gap-2 text-[10px] font-bold">
+                        <div class="bg-black/40 p-2 rounded-lg border border-slate-800">
+                            <div class="text-slate-500 mb-1">$u$</div>
+                            <div class="text-red-400">NEGATIVE (-)</div>
+                        </div>
+                        <div class="bg-black/40 p-2 rounded-lg border border-slate-800">
+                            <div class="text-slate-500 mb-1">$f$</div>
+                            <div id="sign-f-text" class="text-white">--</div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Visualization (Middle) -->
+            <div class="lg:col-span-6 space-y-6">
+                <div class="bg-slate-950 border border-slate-800 rounded-[2rem] relative overflow-hidden shadow-2xl grid-bg h-[400px]">
+                    <!-- Case Badge -->
+                    <div class="absolute top-6 left-6 z-20 flex flex-col gap-1">
+                        <span id="case-badge" class="px-4 py-1.5 bg-blue-600 text-white text-[11px] font-black uppercase rounded-full shadow-lg tracking-wider">Loading...</span>
+                        <span id="snap-msg" class="text-[9px] font-bold text-emerald-400 uppercase tracking-widest opacity-0 transition-opacity">Locked to Position</span>
+                    </div>
+
+                    <svg id="bench-svg" viewBox="0 0 800 400" class="w-full h-full">
+                        <defs>
+                            <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+                                <polygon points="0 0, 10 3.5, 0 7" fill="#475569" />
+                            </marker>
+                            <linearGradient id="lens-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.2" />
+                                <stop offset="50%" stop-color="#60a5fa" stop-opacity="0.5" />
+                                <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.2" />
+                            </linearGradient>
+                        </defs>
+
+                        <!-- Principal Axis -->
+                        <line x1="0" y1="200" x2="800" y2="200" stroke="#1e293b" stroke-width="2" />
+
+                        <!-- Focal Points Markers -->
+                        <g id="bench-markers">
+                            <line id="f-line-left" x1="0" y1="190" x2="0" y2="210" stroke="#fbbf24" stroke-width="2" />
+                            <text id="f-label-left" x="0" y="225" text-anchor="middle" class="fill-amber-500 text-[10px] font-black">F</text>
+                            
+                            <line id="c-line-left" x1="0" y1="190" x2="0" y2="210" stroke="#94a3b8" stroke-width="2" />
+                            <text id="c-label-left" x="0" y="225" text-anchor="middle" class="fill-slate-500 text-[10px] font-black">C (2F)</text>
+
+                            <line id="f-line-right" x1="0" y1="190" x2="0" y2="210" stroke="#fbbf24" stroke-width="2" />
+                            <text id="f-label-right" x="0" y="225" text-anchor="middle" class="fill-amber-500 text-[10px] font-black">F'</text>
+                        </g>
+
+                        <!-- Optical Element -->
+                        <path id="element-shape" d="" fill="url(#lens-grad)" stroke="#60a5fa" stroke-width="3" />
+                        
+                        <!-- Rays -->
+                        <g id="rays-container" stroke-width="1.5" fill="none"></g>
+
+                        <!-- Virtual Extensions -->
+                        <g id="virtual-rays" stroke-width="1.5" stroke-dasharray="4" fill="none" opacity="0.4"></g>
+
+                        <!-- Center Point (Pole/Optical Center) -->
+                        <circle cx="400" cy="200" r="4" fill="white" stroke="#3b82f6" stroke-width="2" />
+
+                        <!-- Object -->
+                        <g id="object-group">
+                            <rect x="-3" y="-50" width="6" height="50" fill="#fbbf24" rx="1" />
+                            <path d="M -5 -50 Q 0 -75 5 -50 Z" fill="#f59e0b" class="flame" />
+                            <text y="-85" text-anchor="middle" class="fill-amber-400 text-[9px] font-black uppercase">Object</text>
+                        </g>
+
+                        <!-- Image -->
+                        <g id="image-group">
+                            <rect x="-3" y="-50" width="6" height="50" fill="#3b82f6" fill-opacity="0.3" stroke="#3b82f6" rx="1" />
+                            <path d="M -5 -50 Q 0 -75 5 -50 Z" fill="#3b82f6" fill-opacity="0.4" />
+                            <text id="image-label" y="-85" text-anchor="middle" class="fill-blue-400 text-[9px] font-black uppercase">Image</text>
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- Live Results Table -->
+                <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden">
+                    <table class="w-full text-left text-[11px]">
+                        <thead class="bg-slate-800/50 text-slate-500 uppercase font-bold tracking-widest">
+                            <tr>
+                                <th class="p-4">Nature</th>
+                                <th class="p-4">Position</th>
+                                <th class="p-4">Magnification</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800">
+                            <tr>
+                                <td id="res-nature" class="p-4 font-bold text-emerald-400 uppercase">--</td>
+                                <td id="res-pos" class="p-4 font-bold text-white uppercase">--</td>
+                                <td id="res-mag" class="p-4 font-black text-blue-400 mono text-sm">--</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Theory/Context (Right) -->
+            <div class="lg:col-span-3 space-y-6">
+                <section class="bg-slate-900 p-5 rounded-3xl border border-slate-800">
+                    <h3 class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-4">Calculated Values</h3>
+                    <div class="space-y-3">
+                        <div class="p-3 bg-black/40 rounded-xl border border-slate-800 flex justify-between items-center">
+                            <span class="text-[10px] text-slate-500 font-bold">$v$ (Image)</span>
+                            <span id="v-val" class="text-white font-black mono text-sm">0.0</span>
+                        </div>
+                        <div class="p-3 bg-black/40 rounded-xl border border-slate-800 flex justify-between items-center">
+                            <span class="text-[10px] text-slate-500 font-bold">$m$ (Mag)</span>
+                            <span id="m-val" class="text-white font-black mono text-sm">0.0</span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="bg-gradient-to-br from-blue-950/40 to-slate-900 p-6 rounded-3xl border border-blue-500/20">
+                    <div class="flex items-center gap-2 mb-3">
+                        <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        <h3 class="text-[10px] font-black text-blue-400 uppercase tracking-widest">Ray Rule</h3>
+                    </div>
+                    <p id="ray-rule" class="text-[11px] leading-relaxed text-slate-300 italic">
+                        Select a position to see the specific optical rule being applied here.
+                    </p>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentElement = 'concave-mirror';
+        const CX = 400, CY = 200;
+
+        const snapToggle = document.getElementById('snap-toggle');
+        const uSlider = document.getElementById('u-slider');
+        const fSlider = document.getElementById('f-slider');
+
+        function setElement(type) {
+            currentElement = type;
+            document.querySelectorAll('.optics-btn').forEach(b => b.classList.remove('optics-active'));
+            document.getElementById(`btn-${type}`).classList.add('optics-active');
+            update();
+        }
+
+        function update() {
+            let uIn = parseInt(uSlider.value);
+            let fIn = parseInt(fSlider.value);
+            const isSnap = snapToggle.checked;
+            const isMirror = currentElement.includes('mirror');
+
+            // 1. Determine Snapping Points
+            const fVal = fIn;
+            const cVal = 2 * fIn;
+            const snapPoints = [fVal, cVal];
+            const snapThreshold = 15;
+
+            let snapped = false;
+            if (isSnap) {
+                for (let p of snapPoints) {
+                    if (Math.abs(uIn - p) < snapThreshold) {
+                        uIn = p;
+                        snapped = true;
+                        break;
+                    }
+                }
+            }
+
+            document.getElementById('snap-msg').style.opacity = snapped ? '1' : '0';
+            document.getElementById('u-display').textContent = `${uIn}cm`;
+            document.getElementById('f-display').textContent = `${fIn}cm`;
+
+            // 2. Physics Logic
+            let u = -uIn;
+            let f = 0;
+            const fSignText = document.getElementById('sign-f-text');
+
+            if (currentElement === 'concave-mirror' || currentElement === 'concave-lens') {
+                f = -fIn;
+                fSignText.textContent = "NEGATIVE (-)";
+                fSignText.className = "text-red-400";
+            } else {
+                f = fIn;
+                fSignText.textContent = "POSITIVE (+)";
+                fSignText.className = "text-emerald-400";
+            }
+
+            // Lens/Mirror Formula
+            let v = isMirror ? (1 / ((1/f) - (1/u))) : (1 / ((1/f) + (1/u)));
+            let m = isMirror ? -(v/u) : (v/u);
+
+            // 3. UI Update
+            updateVisuals(u, v, f, m, isMirror, fIn);
+            updateTable(uIn, v, m, fIn);
+        }
+
+        function updateVisuals(u, v, f, m, isMirror, fIn) {
+            // Element Shape
+            const h = 80, c = 20;
+            let d = "";
+            if (currentElement === 'concave-mirror') d = `M ${CX+8} ${CY-h} Q ${CX-c} ${CY} ${CX+8} ${CY+h}`;
+            else if (currentElement === 'convex-mirror') d = `M ${CX-8} ${CY-h} Q ${CX+c} ${CY} ${CX-8} ${CY+h}`;
+            else if (currentElement === 'convex-lens') d = `M ${CX} ${CY-h} Q ${CX+c} ${CY} ${CX} ${CY+h} Q ${CX-c} ${CY} ${CX} ${CY-h}`;
+            else if (currentElement === 'concave-lens') d = `M ${CX-c} ${CY-h} L ${CX+c} ${CY-h} Q ${CX} ${CY} ${CX+c} ${CY+h} L ${CX-c} ${CY+h} Q ${CX} ${CY} ${CX-c} ${CY-h}`;
+            document.getElementById('element-shape').setAttribute('d', d);
+
+            // Points
+            const side = (currentElement === 'convex-mirror') ? 1 : -1;
+            document.getElementById('f-line-left').setAttribute('x1', CX - fIn);
+            document.getElementById('f-line-left').setAttribute('x2', CX - fIn);
+            document.getElementById('f-label-left').setAttribute('x', CX - fIn);
+            
+            document.getElementById('c-line-left').setAttribute('x1', CX - 2*fIn);
+            document.getElementById('c-line-left').setAttribute('x2', CX - 2*fIn);
+            document.getElementById('c-label-left').setAttribute('x', CX - 2*fIn);
+
+            document.getElementById('f-line-right').setAttribute('x1', CX + fIn);
+            document.getElementById('f-line-right').setAttribute('x2', CX + fIn);
+            document.getElementById('f-label-right').setAttribute('x', CX + fIn);
+
+            // Object & Image
+            document.getElementById('object-group').setAttribute('transform', `translate(${CX + u}, ${CY})`);
+            const imgGrp = document.getElementById('image-group');
+            if (isFinite(v) && Math.abs(v) < 1000) {
+                imgGrp.style.display = 'block';
+                const scale = Math.abs(m);
+                const rot = m < 0 ? 180 : 0;
+                imgGrp.setAttribute('transform', `translate(${CX + v}, ${CY}) rotate(${rot}) scale(${Math.min(scale, 4)})`);
+                document.getElementById('image-label').setAttribute('transform', rot === 180 ? 'rotate(180) translate(0, 95)' : '');
+            } else {
+                imgGrp.style.display = 'none';
+            }
+
+            drawRays(u, v, f, m, isMirror);
+        }
+
+        function drawRays(u, v, f, m, isMirror) {
+            const container = document.getElementById('rays-container');
+            const virtual = document.getElementById('virtual-rays');
+            container.innerHTML = '';
+            virtual.innerHTML = '';
+
+            const oy = CY - 50;
+            const iy = CY + (m * -50);
+
+            // Ray 1: Parallel to axis
+            const r1 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            let p1 = `M ${CX+u} ${oy} L ${CX} ${oy} `;
+            
+            if (isFinite(v)) {
+                p1 += `L ${CX+v} ${iy}`;
+                // If virtual image, show extension
+                if ((isMirror && v > 0) || (!isMirror && v < 0)) {
+                    const ext = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                    ext.setAttribute('d', `M ${CX} ${oy} L ${CX+v} ${iy}`);
+                    ext.setAttribute('stroke', '#60a5fa');
+                    virtual.appendChild(ext);
+                }
+            } else {
+                // At focus - rays become parallel
+                p1 += `L ${CX + (f > 0 ? 400 : -400)} ${oy + 400}`;
+            }
+            r1.setAttribute('d', p1);
+            r1.setAttribute('stroke', '#fbbf24');
+            container.appendChild(r1);
+
+            // Ray 2: Through Optical Center
+            const r2 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            let p2 = `M ${CX+u} ${oy} L ${CX} ${CY} `;
+            if (isFinite(v)) {
+                p2 += `L ${CX+v} ${iy}`;
+                if ((isMirror && v > 0) || (!isMirror && v < 0)) {
+                    const ext = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                    ext.setAttribute('d', `M ${CX} ${CY} L ${CX+v} ${iy}`);
+                    ext.setAttribute('stroke', '#f8fafc');
+                    virtual.appendChild(ext);
+                }
+            } else {
+                p2 += `L ${CX - u} ${CY + 50}`;
+            }
+            r2.setAttribute('d', p2);
+            r2.setAttribute('stroke', '#f8fafc');
+            container.appendChild(r2);
+        }
+
+        function updateTable(uIn, v, m, fIn) {
+            const isMirror = currentElement.includes('mirror');
+            const cVal = 2 * fIn;
+
+            // Labels
+            let context = "";
+            if (uIn > cVal + 10) context = "Beyond C (2F)";
+            else if (Math.abs(uIn - cVal) < 2) context = "Exactly at C (2F)";
+            else if (uIn > fIn + 5) context = "Between C and F";
+            else if (Math.abs(uIn - fIn) < 2) context = "Exactly at F";
+            else context = "Between F and Pole";
+
+            document.getElementById('case-badge').textContent = context;
+            document.getElementById('v-val').textContent = isFinite(v) ? v.toFixed(1) : "∞";
+            document.getElementById('m-val').textContent = isFinite(m) ? m.toFixed(2) : "--";
+
+            // Nature logic
+            const isReal = isMirror ? v < 0 : v > 0;
+            document.getElementById('res-nature').textContent = !isFinite(v) ? "None (Parallel)" : (isReal ? "Real & Inverted" : "Virtual & Erect");
+            document.getElementById('res-pos').textContent = !isFinite(v) ? "At Infinity" : (v > 0 ? "Behind/Right" : "In front/Left");
+            
+            const absM = Math.abs(m);
+            document.getElementById('res-mag').textContent = !isFinite(v) ? "Infinite" : (absM > 1.1 ? "Enlarged" : (absM < 0.9 ? "Diminished" : "Same Size"));
+
+            // Theory Text
+            const tips = {
+                "Beyond C (2F)": "Ray 1 passes through the focus after reflection/refraction.",
+                "Exactly at C (2F)": "Special Case: Image forms exactly at C with same height but inverted.",
+                "Between C and F": "The image is pushed beyond C and becomes magnified.",
+                "Exactly at F": "Rays emerge parallel. No real or virtual image is formed at a finite distance.",
+                "Between F and Pole": "Rays diverge, appearing to meet behind the lens/mirror. This is a Magnifying Glass effect."
+            };
+            document.getElementById('ray-rule').textContent = tips[context] || "Adjust object to see specific laws.";
+        }
+
+        uSlider.oninput = update;
+        fSlider.oninput = update;
+        snapToggle.onchange = update;
+        window.onload = () => setElement('concave-mirror');
+    </script>
+</body>
+</html>
